@@ -51,7 +51,7 @@ final class PriceService
 
     private function card(Hotel $hotel, string $source): Response
     {
-        return Response::json($hotel->toArray())->withHeader('X-Source', $source);
+        return new Response(200, ['Content-Type' => 'application/json', 'X-Source' => $source], $hotel->toJson());
     }
 
     private function notFound(): Response

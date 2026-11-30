@@ -5,6 +5,7 @@ namespace App\Validation;
 
 use App\Domain\Hotel;
 use App\Domain\Money;
+use App\Domain\RawAmenities;
 use InvalidArgumentException;
 use stdClass;
 
@@ -164,7 +165,7 @@ final class HotelValidator
             }
         }
 
-        if (property_exists($data, 'amenities')) {
+        if (property_exists($data, 'amenities') && !$data->amenities instanceof RawAmenities) {
             if (
                 !is_array($data->amenities)
                 || !array_is_list($data->amenities)

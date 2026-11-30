@@ -33,6 +33,7 @@ try {
         Invoke-Docker run --rm --network $network --memory 256m --memory-swap 256m --cpus 0.5 --pids-limit 64 -v $mount hotels php /app/tests/Load/snapshot.php
         Invoke-Docker run --rm --network $network --memory 256m --memory-swap 256m --cpus 0.5 --pids-limit 64 -v $mount hotels php /app/tests/Load/stress.php
         Invoke-Docker run --rm --network $network --memory 256m --memory-swap 256m --cpus 0.5 --pids-limit 64 -v $mount hotels php /app/tests/Load/mixed.php
+        Invoke-Docker run --rm --network $network --memory 256m --memory-swap 256m --cpus 0.5 --pids-limit 64 -v $mount hotels php /app/tests/Load/large_record.php
     }
     if ($Long) {
         Invoke-Docker run --rm --network $network --memory 256m --memory-swap 256m --cpus 0.5 --pids-limit 64 -v $mount hotels php /app/tests/Integration/ttl.php

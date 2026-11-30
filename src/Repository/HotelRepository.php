@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Domain\Hotel;
+use App\Domain\RawAmenities;
 use App\Validation\HotelValidator;
 use InvalidArgumentException;
 use PDO;
@@ -27,7 +28,7 @@ final class HotelRepository
             id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, city TEXT NOT NULL,
             stars INTEGER, address TEXT, price_minor INTEGER NOT NULL,
             amenities TEXT NOT NULL, source TEXT NOT NULL, price_updated_at INTEGER
-        ) WITHOUT ROWID");
+        )");
         $values = ':id, :name, :city, :stars, :address, :price_minor, :amenities, :source, :price_updated_at';
         $this->upsert = $pdo->prepare('INSERT INTO hotels (' . self::COLUMNS . ') VALUES (' .
             $values . ') ON CONFLICT(id) DO UPDATE SET ' . self::UPDATE);
@@ -44,7 +45,9 @@ final class HotelRepository
             'stars' => $hotel->stars,
             'address' => $hotel->address,
             'price_minor' => $hotel->priceMinor,
-            'amenities' => json_encode($hotel->amenities, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'amenities' => $hotel->amenities instanceof RawAmenities
+                ? $hotel->amenities->json
+                : json_encode($hotel->amenities, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             'source' => $hotel->source,
             'price_updated_at' => $hotel->priceUpdatedAt
         ]);
@@ -60,7 +63,9 @@ final class HotelRepository
         return new Hotel(
             $row['id'], $row['name'], $row['city'], $row['stars'],
             $row['address'], $row['price_minor'],
-            json_decode($row['amenities'], true, 512, JSON_THROW_ON_ERROR),
+            strlen($row['amenities']) > 65536
+                ? RawAmenities::stored($row['amenities'])
+                : json_decode($row['amenities'], true, 512, JSON_THROW_ON_ERROR),
             $row['source'], $row['price_updated_at']
         );
     }
@@ -178,7 +183,7 @@ final class HotelRepository
     }
 
     public function search(
-        string $city, ?int $maxPrice, ?int $starsMin, int $limit, int $offset
+        string $city, ?int $maxPrice, ?int $starsMin, int $limit, int $offset, bool $encoded = false
     ): array {
         $where = 'city = :city';
         $params = ['city' => $city];
@@ -209,7 +214,8 @@ final class HotelRepository
         $stmt->execute();
         $items = [];
         while ($row = $stmt->fetch()) {
-            $items[] = $this->hydrate($row)->toArray();
+            $hotel = $this->hydrate($row);
+            $items[] = $encoded ? $hotel->toJson() : $hotel->toArray();
         }
         return ['total' => $total, 'items' => $items];
     }

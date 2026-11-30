@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Validation;
 
 use Generator;
+use App\Domain\RawAmenities;
+use stdClass;
 use InvalidArgumentException;
 
 /**
@@ -15,7 +17,7 @@ final class ImportPayload
     private int $start;
     private int $end;
 
-    public function __construct(private readonly string $json)
+    public function __construct(private readonly string $json, bool $singleObject = false)
     {
         if (!json_validate($json, 512)) {
             throw new InvalidArgumentException('Invalid JSON');
@@ -23,6 +25,11 @@ final class ImportPayload
         $i = $this->whitespace(0);
         if (($json[$i] ?? '') !== '{') {
             throw new InvalidArgumentException('Expected JSON object');
+        }
+        if ($singleObject) {
+            $this->start = $i;
+            $this->end = $this->valueEnd($i);
+            return;
         }
         $i = $this->whitespace($i + 1);
         $start = null;
@@ -49,6 +56,12 @@ final class ImportPayload
         $this->end = $end;
     }
 
+    public static function decodeObject(string $json): stdClass
+    {
+        $payload = new self($json, true);
+        return $payload->record($payload->start, $payload->end);
+    }
+
     public function records(): Generator
     {
         $i = $this->whitespace($this->start);
@@ -56,13 +69,51 @@ final class ImportPayload
             $end = $this->valueEnd($i);
             // Non-objects cannot be valid hotel records. No need to allocate them.
             yield $this->json[$i] === '{'
-                ? json_decode(substr($this->json, $i, $end - $i), false, 512, JSON_THROW_ON_ERROR)
+                ? $this->record($i, $end)
                 : null;
             $i = $this->whitespace($end);
             if ($i < $this->end) {
                 $i = $this->whitespace($i + 1);
             }
         }
+    }
+
+    private function record(int $start, int $end): stdClass
+    {
+        if ($end - $start <= 65536) {
+            return json_decode(substr($this->json, $start, $end - $start), false, 512, JSON_THROW_ON_ERROR);
+        }
+
+        // Decode only the known scalar fields. Huge arrays must never be
+        // materialized as millions of individual PHP values.
+        $record = new stdClass();
+        $i = $this->whitespace($start + 1);
+        while ($i < $end - 1) {
+            $keyEnd = $this->stringEnd($i);
+            $key = json_decode(substr($this->json, $i, $keyEnd - $i), false, 512, JSON_THROW_ON_ERROR);
+            $i = $this->whitespace($this->whitespace($keyEnd) + 1);
+            $valueEnd = $this->valueEnd($i);
+            $type = $this->json[$i];
+            if (in_array($key, ['id', 'name', 'city', 'stars', 'address', 'price', 'price_minor', 'amenities', 'url'], true)) {
+                if ($key === 'amenities' && $type === '[' && $valueEnd - $i > 65536) {
+                    try {
+                        $record->$key = RawAmenities::parse(substr($this->json, $i, $valueEnd - $i));
+                    } catch (InvalidArgumentException $e) {
+                        $record->$key = null;
+                    }
+                } elseif ($valueEnd - $i > 65536 && ($type === '[' || $type === '{')) {
+                    $record->$key = null;
+                } else {
+                    $record->$key = json_decode(substr($this->json, $i, $valueEnd - $i), false, 512, JSON_THROW_ON_ERROR);
+                }
+            }
+            $i = $this->whitespace($valueEnd);
+            if ($this->json[$i] === '}') {
+                break;
+            }
+            $i = $this->whitespace($i + 1);
+        }
+        return $record;
     }
 
     private function whitespace(int $i): int

@@ -51,13 +51,13 @@ final class HotelController
     public function put(string $id, ServerRequestInterface $request): Response
     {
         try {
-            $data = json_decode((string) $request->getBody(), false, 512, JSON_THROW_ON_ERROR);
+            $data = ImportPayload::decodeObject((string) $request->getBody());
             $hotel = HotelValidator::contract($id, $data);
         } catch (JsonException | InvalidArgumentException $e) {
             return self::error(422, $e->getMessage());
         }
         $this->repository->save($hotel);
-        return Response::json($hotel->toArray());
+        return new Response(200, ['Content-Type' => 'application/json'], $hotel->toJson());
     }
 
     public function delete(string $id): Response
@@ -75,14 +75,16 @@ final class HotelController
         } catch (InvalidArgumentException $e) {
             return self::error(422, $e->getMessage());
         }
-        return Response::json($this->repository->search(...$parameters));
+        $result = $this->repository->search(...[...$parameters, true]);
+        return new Response(200, ['Content-Type' => 'application/json'],
+            '{"total":' . $result['total'] . ',"items":[' . implode(',', $result['items']) . ']}');
     }
 
     public function source(ServerRequestInterface $request): Response
     {
         try {
-            $data = json_decode((string) $request->getBody(), false, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException $e) {
+            $data = ImportPayload::decodeObject((string) $request->getBody());
+        } catch (JsonException | InvalidArgumentException $e) {
             return self::error(422, 'Invalid JSON');
         }
         if (!$data instanceof stdClass || !isset($data->url) || !is_string($data->url)
