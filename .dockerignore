@@ -1,0 +1,10 @@
+.git
+.github
+.vendor
+vendor
+.vscode
+.idea
+tests
+.env
+*.sqlite
+*.log

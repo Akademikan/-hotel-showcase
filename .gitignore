@@ -1,0 +1,9 @@
+/vendor/
+/.env
+/.idea/
+/.vscode/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+.phpunit.result.cache

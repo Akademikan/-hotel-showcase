@@ -1,0 +1,10 @@
+* text=auto
+*.php text eol=lf
+*.json text eol=lf
+composer.lock text eol=lf
+*.md text eol=lf
+*.ps1 text eol=lf
+Dockerfile text eol=lf
+.gitignore text eol=lf
+.dockerignore text eol=lf
+.gitattributes text eol=lf

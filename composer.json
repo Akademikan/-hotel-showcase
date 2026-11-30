@@ -1,0 +1,22 @@
+{
+    "name": "app/hotel-showcase",
+    "description": "Hotel showcase service for business travel",
+    "type": "project",
+    "require": {
+        "php": ">=8.3",
+        "ext-pdo": "*",
+        "ext-pdo_sqlite": "*",
+        "ext-simplexml": "*",
+        "react/http": "^1.11",
+        "react/socket": "^1.16"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}
